@@ -1,0 +1,169 @@
+﻿{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header & Actions -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-white flex items-center">
+                <i class="fa-solid fa-clock-rotate-left mr-3 text-rose-400"></i> Incident Evidence Vault
+            </h1>
+            <p class="text-sm text-gray-400 mt-1">
+                Archived security detections, high-resolution snapshots, and forensic timestamps.
+            </p>
+        </div>
+        <div class="flex items-center space-x-3">
+            <form action="/api/incidents/clear_all" method="POST" onsubmit="return confirm('Clear all saved incident logs and snapshots?');">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-semibold flex items-center space-x-2 transition-all">
+                    <i class="fa-solid fa-trash-can"></i>
+                    <span>Purge All Incidents</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="glass-panel p-4 rounded-2xl border border-gray-800 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center space-x-3 flex-1 min-w-[240px]">
+            <i class="fa-solid fa-magnifying-glass text-gray-500"></i>
+            <input type="text" id="incidentSearch" onkeyup="filterIncidents()" placeholder="Search target name, camera, or keyword..." 
+                   class="bg-transparent border-0 text-sm text-white focus:outline-none w-full placeholder-gray-500" />
+        </div>
+        <div class="flex items-center space-x-3 text-xs">
+            <span class="text-gray-400">Filter Camera:</span>
+            <select id="cameraFilter" onchange="filterIncidents()" class="bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                <option value="ALL">All Cameras</option>
+                {% for c in cameras %}
+                <option value="{{ c.name }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <!-- Incident Cards List -->
+    {% if incidents|length == 0 %}
+    <div class="glass-panel rounded-2xl p-16 text-center border border-dashed border-gray-800">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center text-3xl mb-3">
+            <i class="fa-solid fa-box-archive"></i>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-1">Incident Vault is Clean</h3>
+        <p class="text-xs text-gray-400 max-w-md mx-auto">
+            Whenever a target person or watchlist object is spotted by the AI, high-resolution evidence snapshots will be preserved here.
+        </p>
+    </div>
+    {% else %}
+    <div id="incidentsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {% for inc in incidents %}
+        <div class="incident-card glass-panel rounded-2xl overflow-hidden border border-gray-800 hover:border-gray-700 transition-all flex flex-col justify-between"
+             data-target="{{ inc.target_name|lower }}" data-camera="{{ inc.camera_name }}">
+            <div>
+                <!-- Snapshot Thumbnail -->
+                <div class="relative bg-black aspect-video flex items-center justify-center overflow-hidden border-b border-gray-800 group">
+                    {% if inc.snapshot_path %}
+                    <img src="/snapshots/{{ inc.snapshot_path }}" class="w-full h-full object-cover group-hover:scale-105 transition-all duration-300 cursor-pointer" onclick="openLightbox('/snapshots/{{ inc.snapshot_path }}', '{{ inc.target_name }}', '{{ inc.camera_name }}', '{{ inc.timestamp }}')" />
+                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center pointer-events-none">
+                        <span class="px-3 py-1.5 rounded-lg bg-black/70 text-white text-xs font-semibold flex items-center space-x-1.5">
+                            <i class="fa-solid fa-expand"></i>
+                            <span>View Snapshot</span>
+                        </span>
+                    </div>
+                    {% else %}
+                    <div class="text-gray-600 flex flex-col items-center">
+                        <i class="fa-solid fa-image text-3xl mb-1"></i>
+                        <span class="text-xs">No snapshot</span>
+                    </div>
+                    {% endif %}
+
+                    <!-- Floating Badge -->
+                    <div class="absolute top-3 left-3 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/10 text-xs">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {% if inc.alert_type == 'person' %}bg-rose-500/20 text-rose-400 border border-rose-500/30{% else %}bg-amber-500/20 text-amber-400 border border-amber-500/30{% endif %}">
+                            {{ inc.alert_type|upper }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Incident Details -->
+                <div class="p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-bold text-white text-base truncate">{{ inc.target_name }}</h4>
+                        <span class="text-xs font-bold text-emerald-400">{{ (inc.confidence * 100)|int }}% Match</span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-gray-400">
+                        <span><i class="fa-solid fa-video text-blue-400 mr-1"></i> {{ inc.camera_name }}</span>
+                        <span><i class="fa-regular fa-clock text-gray-500 mr-1"></i> {{ inc.timestamp }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card Actions -->
+            <div class="p-3.5 bg-gray-900/60 border-t border-gray-800 flex items-center justify-between text-xs">
+                {% if inc.snapshot_path %}
+                <a href="/snapshots/{{ inc.snapshot_path }}" download="evidence_{{ inc.id }}.jpg" class="text-blue-400 hover:text-blue-300 font-medium flex items-center">
+                    <i class="fa-solid fa-download mr-1.5"></i> Download Evidence
+                </a>
+                {% else %}
+                <span></span>
+                {% endif %}
+                <form action="/api/incidents/{{ inc.id }}/delete" method="POST">
+                    <button type="submit" class="text-rose-400 hover:text-rose-300 p-1">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+</div>
+
+<!-- Lightbox Modal -->
+<div id="lightboxModal" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md hidden flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl max-w-4xl w-full p-4 border border-gray-700 shadow-2xl relative">
+        <button onclick="closeLightbox()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-gray-800 text-gray-300 hover:text-white flex items-center justify-center text-base">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <h3 id="lbTitle" class="text-lg font-bold text-white mb-3">Evidence Snapshot</h3>
+        <img id="lbImg" src="" class="w-full h-auto rounded-xl border border-gray-800 max-h-[75vh] object-contain" />
+        <div id="lbMeta" class="text-xs text-gray-300 mt-3 flex justify-between items-center bg-gray-900/80 p-3 rounded-xl"></div>
+    </div>
+</div>
+
+<script>
+    function openLightbox(src, target, cam, time) {
+        document.getElementById("lbImg").src = src;
+        document.getElementById("lbTitle").innerText = `Evidence: ${target}`;
+        document.getElementById("lbMeta").innerHTML = `
+            <div><b>Camera:</b> <span class="text-blue-400">${cam}</span> &bull; <b>Time:</b> ${time}</div>
+            <a href="${src}" download class="px-3 py-1 bg-blue-600 hover:bg-blue-500 rounded-lg text-white font-semibold text-xs">
+                <i class="fa-solid fa-download mr-1"></i> Save Image
+            </a>
+        `;
+        document.getElementById("lightboxModal").classList.remove("hidden");
+    }
+
+    function closeLightbox() {
+        document.getElementById("lightboxModal").classList.add("hidden");
+    }
+
+    function filterIncidents() {
+        const query = document.getElementById("incidentSearch").value.toLowerCase();
+        const cam = document.getElementById("cameraFilter").value;
+        const cards = document.querySelectorAll(".incident-card");
+
+        cards.forEach(card => {
+            const targetName = card.getAttribute("data-target") || "";
+            const camName = card.getAttribute("data-camera") || "";
+            const matchQuery = targetName.includes(query) || camName.toLowerCase().includes(query);
+            const matchCam = (cam === "ALL" || camName === cam);
+
+            if (matchQuery && matchCam) {
+                card.style.display = "flex";
+            } else {
+                card.style.display = "none";
+            }
+        });
+    }
+</script>
+{% endblock %}

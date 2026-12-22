@@ -1,0 +1,234 @@
+﻿<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Sentinel - NVR/DVR Vision & Target Alert System</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            900: '#1e3a8a',
+                        },
+                        dark: {
+                            900: '#0b0f19',
+                            800: '#111827',
+                            700: '#1f2937',
+                            600: '#374151'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 1; filter: drop-shadow(0 0 8px rgba(34, 197, 94, 0.8)); }
+            50% { opacity: 0.6; filter: drop-shadow(0 0 2px rgba(34, 197, 94, 0.3)); }
+        }
+        .pulse-live { animation: pulse-glow 2s infinite; }
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+    </style>
+</head>
+<body class="bg-[#0b0f19] text-gray-100 min-h-screen flex flex-col font-sans antialiased selection:bg-blue-600 selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-gray-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            
+            <!-- Logo & Brand -->
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i class="fa-solid fa-shield-halved text-white text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center space-x-2">
+                        <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-gray-200 to-blue-400 bg-clip-text text-transparent">SMART SENTINEL</span>
+                        <span class="px-2 py-0.5 text-[10px] font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-full">AI NVR GUARD</span>
+                    </div>
+                    <div class="flex items-center space-x-2 text-xs text-gray-400">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 pulse-live"></span>
+                        <span class="text-emerald-400 font-medium">Vision Engine Online</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Nav Links -->
+            <nav class="hidden md:flex items-center space-x-1">
+                <a href="/" class="px-3.5 py-2 rounded-lg text-sm font-medium transition-all {% if request.path == '/' %}bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-inner{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
+                    <i class="fa-solid fa-video mr-1.5 text-xs"></i> Live Grid
+                </a>
+                <a href="/cameras" class="px-3.5 py-2 rounded-lg text-sm font-medium transition-all {% if request.path == '/cameras' %}bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-inner{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
+                    <i class="fa-solid fa-network-wired mr-1.5 text-xs"></i> Cameras
+                </a>
+                <a href="/targets" class="px-3.5 py-2 rounded-lg text-sm font-medium transition-all {% if request.path == '/targets' %}bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-inner{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
+                    <i class="fa-solid fa-crosshairs mr-1.5 text-xs"></i> Targets & Watchlist
+                </a>
+                <a href="/incidents" class="px-3.5 py-2 rounded-lg text-sm font-medium transition-all {% if request.path == '/incidents' %}bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-inner{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
+                    <i class="fa-solid fa-clock-rotate-left mr-1.5 text-xs"></i> Incident Vault
+                </a>
+                <a href="/settings" class="px-3.5 py-2 rounded-lg text-sm font-medium transition-all {% if request.path == '/settings' %}bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-inner{% else %}text-gray-300 hover:text-white hover:bg-gray-800/60{% endif %}">
+                    <i class="fa-solid fa-sliders mr-1.5 text-xs"></i> Settings
+                </a>
+            </nav>
+
+            <!-- Action Controls -->
+            <div class="flex items-center space-x-3">
+                <!-- Audio Siren Toggle -->
+                <button id="sirenBtn" onclick="toggleAudioMute()" class="px-3 py-1.5 rounded-lg bg-gray-800/80 hover:bg-gray-700 text-xs font-medium text-gray-300 border border-gray-700 flex items-center space-x-1.5 transition-all" title="Toggle Alert Siren Sound">
+                    <i id="sirenIcon" class="fa-solid fa-volume-high text-emerald-400"></i>
+                    <span id="sirenText" class="hidden sm:inline">Sound: ON</span>
+                </button>
+
+                <!-- Test Alert Button -->
+                <button onclick="triggerTestAlert()" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-sm">
+                    <i class="fa-solid fa-bell animate-bounce"></i>
+                    <span>Test Alert</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Global Toast Alert Banner Container -->
+    <div id="toastContainer" class="fixed top-20 right-5 z-50 flex flex-col space-y-3 pointer-events-none max-w-md w-full"></div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="glass-panel border-t border-gray-800/80 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-gray-400 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div>Smart Sentinel AI Surveillance &bull; High-Performance Multi-Camera Vision Engine</div>
+            <div class="flex items-center space-x-4">
+                <span><i class="fa-solid fa-bolt text-amber-400 mr-1"></i> YOLOv8 + FaceNet Engine</span>
+                <span><i class="fa-solid fa-shield text-blue-400 mr-1"></i> RTSP/ONVIF Ingestion</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Audio Synthesizer & Alert Logic -->
+    <script>
+        let isAudioMuted = false;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playAlertSound() {
+            if (isAudioMuted) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                // Two-tone urgent security chime
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime); // A5
+                osc.frequency.setValueAtTime(1174.66, audioCtx.currentTime + 0.15); // D6
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.45);
+
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.45);
+            } catch(e) {
+                console.error("Audio error:", e);
+            }
+        }
+
+        function toggleAudioMute() {
+            isAudioMuted = !isAudioMuted;
+            const icon = document.getElementById("sirenIcon");
+            const text = document.getElementById("sirenText");
+            if (isAudioMuted) {
+                icon.className = "fa-solid fa-volume-xmark text-rose-400";
+                text.innerText = "Sound: MUTED";
+            } else {
+                icon.className = "fa-solid fa-volume-high text-emerald-400";
+                text.innerText = "Sound: ON";
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            }
+        }
+
+        function showToastAlert(data) {
+            playAlertSound();
+            const container = document.getElementById("toastContainer");
+            const toast = document.createElement("div");
+            toast.className = "pointer-events-auto transform transition-all duration-300 ease-out translate-x-full glass-panel border-l-4 border-rose-500 rounded-xl p-4 shadow-2xl flex items-start space-x-3 bg-gray-900/95";
+            
+            const tagColor = data.tag === 'VIP' ? 'bg-amber-500/20 text-amber-400 border-amber-500/30' :
+                             data.tag === 'Family' ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30' :
+                             'bg-rose-500/20 text-rose-400 border-rose-500/30';
+
+            toast.innerHTML = `
+                <div class="w-10 h-10 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/30">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs px-2 py-0.5 rounded-full border font-semibold ${tagColor}">${data.tag || 'ALERT'}</span>
+                        <span class="text-[11px] text-gray-400">${data.time}</span>
+                    </div>
+                    <h4 class="text-sm font-bold text-white mt-1 truncate">${data.target_name}</h4>
+                    <p class="text-xs text-gray-300">Detected on <span class="text-blue-400 font-medium">${data.camera_name}</span> &bull; <span class="text-emerald-400 font-semibold">${data.confidence}%</span></p>
+                </div>
+                <button onclick="this.parentElement.remove()" class="text-gray-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            `;
+
+            container.prepend(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove("translate-x-full");
+            });
+
+            setTimeout(() => {
+                toast.classList.add("opacity-0", "translate-x-full");
+                setTimeout(() => toast.remove(), 300);
+            }, 6000);
+        }
+
+        // Connect to Real-time SSE Alerts Stream
+        const evtSource = new EventSource("/api/alerts/stream");
+        evtSource.onmessage = function(e) {
+            try {
+                const data = JSON.parse(e.data);
+                showToastAlert(data);
+                if (typeof onNewAlertReceived === "function") {
+                    onNewAlertReceived(data);
+                }
+            } catch(err) {
+                console.error("SSE parse error:", err);
+            }
+        };
+
+        function triggerTestAlert() {
+            fetch("/api/alerts/test", { method: "POST" })
+                .then(r => r.json())
+                .catch(e => console.error(e));
+        }
+
+        // Resume AudioContext on first user interaction
+        document.addEventListener('click', () => {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }, { once: true });
+    </script>
+</body>
+</html>

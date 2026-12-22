@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Summary Metrics Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <!-- Metric 1 -->
+        <div class="glass-panel p-4 rounded-2xl border border-gray-800 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-video"></i>
+            </div>
+            <div>
+                <div class="text-xs font-medium text-gray-400">Active Cameras</div>
+                <div class="text-2xl font-bold text-white">{{ cameras|length }} <span class="text-xs text-emerald-400 font-normal">Online</span></div>
+            </div>
+        </div>
+
+        <!-- Metric 2 -->
+        <div class="glass-panel p-4 rounded-2xl border border-gray-800 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-user-shield"></i>
+            </div>
+            <div>
+                <div class="text-xs font-medium text-gray-400">Target Persons</div>
+                <div class="text-2xl font-bold text-white">{{ target_persons_count }} <span class="text-xs text-purple-400 font-normal">Enrolled</span></div>
+            </div>
+        </div>
+
+        <!-- Metric 3 -->
+        <div class="glass-panel p-4 rounded-2xl border border-gray-800 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-crosshairs"></i>
+            </div>
+            <div>
+                <div class="text-xs font-medium text-gray-400">Watched Objects</div>
+                <div class="text-2xl font-bold text-white">{{ target_objects_count }} <span class="text-xs text-amber-400 font-normal">Active</span></div>
+            </div>
+        </div>
+
+        <!-- Metric 4 -->
+        <div class="glass-panel p-4 rounded-2xl border border-gray-800 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <div class="text-xs font-medium text-gray-400">Recent Incidents</div>
+                <div class="text-2xl font-bold text-white">{{ recent_incidents|length }} <span class="text-xs text-rose-400 font-normal">Logged</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Live Surveillance Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+        <!-- Left 3 Columns: Live Camera Video Matrix -->
+        <div class="lg:col-span-3 space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <h2 class="text-lg font-bold text-white flex items-center">
+                        <i class="fa-solid fa-display mr-2 text-blue-400"></i> Live Surveillance Matrix
+                    </h2>
+                    <span class="px-2 py-0.5 text-xs bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full font-medium">
+                        Real-time AI Overlay
+                    </span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <a href="/cameras" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white flex items-center space-x-1.5 transition-all shadow-md shadow-blue-600/20">
+                        <i class="fa-solid fa-plus text-xs"></i>
+                        <span>Add NVR / Camera</span>
+                    </a>
+                </div>
+            </div>
+
+            {% if cameras|length == 0 %}
+            <!-- Empty State -->
+            <div class="glass-panel rounded-2xl p-12 text-center border border-dashed border-gray-700">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center text-2xl mb-4">
+                    <i class="fa-solid fa-video-slash"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-2">No Active Cameras Connected</h3>
+                <p class="text-sm text-gray-400 max-w-md mx-auto mb-6">
+                    Connect your Hikvision, Dahua, CP Plus, ONVIF camera or USB webcam to start AI target detection.
+                </p>
+                <a href="/cameras" class="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/30">
+                    <i class="fa-solid fa-plus mr-2"></i> Configure First Camera
+                </a>
+            </div>
+            {% else %}
+            <!-- Camera Grid -->
+            <div class="grid grid-cols-1 {% if cameras|length > 1 %}md:grid-cols-2{% endif %} gap-4">
+                {% for cam in cameras %}
+                <div class="glass-panel rounded-2xl overflow-hidden border border-gray-800 shadow-xl group hover:border-gray-700 transition-all flex flex-col cam-card" data-cam-id="{{ cam.id }}" data-cam-index="{{ loop.index0 }}">
+                    <!-- Stream Video Viewport -->
+                    <div class="relative bg-black aspect-video flex items-center justify-center overflow-hidden cam-viewport">
+                        <!-- Placeholder shown until stream loads -->
+                        <div class="stream-placeholder absolute inset-0 flex flex-col items-center justify-center bg-gray-950 text-gray-500 text-xs space-y-2">
+                            <i class="fa-solid fa-circle-notch fa-spin text-blue-500 text-2xl"></i>
+                            <span>Connecting stream…</span>
+                        </div>
+                        <!-- img src is blank; set by JS once card enters viewport -->
+                        <img class="stream-img w-full h-full object-contain hidden"
+                             data-src="/video_feed/{{ cam.id }}"
+                             alt="{{ cam.name }}" />
+
+                        <!-- Top Floating OSD Badge -->
+                        <div class="absolute top-3 left-3 flex items-center space-x-2 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/10 text-xs text-white">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-live"></span>
+                            <span class="font-semibold">{{ cam.name }}</span>
+                        </div>
+
+                        <div class="absolute top-3 right-3 flex items-center space-x-2 bg-black/60 backdrop-blur-md px-2 py-1 rounded-lg border border-white/10 text-[11px] text-gray-300">
+                            <i class="fa-solid fa-microchip text-blue-400"></i>
+                            <span>AI Active</span>
+                        </div>
+
+                        <!-- Bottom Controls / Type Badge -->
+                        <div class="absolute bottom-2 left-3 text-[10px] uppercase font-bold tracking-wider text-gray-400 bg-black/50 px-2 py-0.5 rounded">
+                            {{ cam.cam_type }}
+                        </div>
+                    </div>
+
+                    <!-- Card Footer -->
+                    <div class="p-3 bg-gray-900/60 border-t border-gray-800 flex items-center justify-between text-xs">
+                        <div class="flex items-center space-x-2 text-gray-400 truncate">
+                            <i class="fa-solid fa-link text-[10px] text-gray-500"></i>
+                            <span class="truncate max-w-[200px]" title="{{ cam.url }}">{{ cam.url }}</span>
+                        </div>
+                        <a href="/cameras" class="text-blue-400 hover:text-blue-300 font-medium">Manage</a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <script>
+            // Lazy-load streams: only activate when card is visible + stagger by index
+            (function () {
+                const cards = document.querySelectorAll('.cam-card');
+                const obs = new IntersectionObserver(function (entries) {
+                    entries.forEach(function (entry) {
+                        if (!entry.isIntersecting) return;
+                        const card  = entry.target;
+                        const img   = card.querySelector('.stream-img');
+                        const ph    = card.querySelector('.stream-placeholder');
+                        const delay = parseInt(card.dataset.camIndex || '0') * 300; // 300ms stagger
+                        if (img && img.dataset.src && !img.src.includes('/video_feed/')) {
+                            setTimeout(function () {
+                                img.onload = function () {
+                                    img.classList.remove('hidden');
+                                    if (ph) ph.style.display = 'none';
+                                };
+                                img.onerror = function () {
+                                    if (ph) ph.innerHTML = '<i class="fa-solid fa-video-slash text-red-500 text-2xl"></i><span class="mt-2">Stream offline</span>';
+                                };
+                                img.src = img.dataset.src;
+                            }, delay);
+                        }
+                        obs.unobserve(card);
+                    });
+                }, { rootMargin: '100px' });
+
+                cards.forEach(function (c) { obs.observe(c); });
+            })();
+            </script>
+            {% endif %}
+        </div>
+
+        <!-- Right 1 Column: Real-time Incident Feed -->
+        <div class="space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-white flex items-center">
+                    <i class="fa-solid fa-bolt text-amber-400 mr-2"></i> Live Alert Feed
+                </h2>
+                <a href="/incidents" class="text-xs text-blue-400 hover:text-blue-300 font-medium">View Vault &rarr;</a>
+            </div>
+
+            <!-- Feed List Container -->
+            <div id="liveAlertList" class="space-y-3 max-h-[720px] overflow-y-auto pr-1">
+                {% if recent_incidents|length == 0 %}
+                <div id="emptyAlertMsg" class="glass-panel p-8 rounded-2xl text-center border border-gray-800 text-gray-400 text-xs">
+                    <i class="fa-regular fa-bell text-2xl text-gray-600 mb-2 block"></i>
+                    No alerts triggered yet. Vision Engine is watching live streams.
+                </div>
+                {% else %}
+                {% for inc in recent_incidents %}
+                <div class="glass-panel p-3.5 rounded-xl border border-gray-800 hover:border-gray-700 transition-all flex items-start space-x-3 bg-gray-900/60">
+                    {% if inc.snapshot_path %}
+                    <img src="/snapshots/{{ inc.snapshot_path }}" class="w-14 h-14 rounded-lg object-cover border border-gray-700 shrink-0 cursor-pointer" onclick="openSnapshotModal('/snapshots/{{ inc.snapshot_path }}', '{{ inc.target_name }}', '{{ inc.camera_name }}')" />
+                    {% else %}
+                    <div class="w-14 h-14 rounded-lg bg-gray-800 flex items-center justify-center text-gray-500 shrink-0">
+                        <i class="fa-solid fa-camera"></i>
+                    </div>
+                    {% endif %}
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {% if inc.alert_type == 'person' %}bg-rose-500/20 text-rose-400 border border-rose-500/30{% else %}bg-amber-500/20 text-amber-400 border border-amber-500/30{% endif %}">
+                                {{ inc.alert_type|upper }}
+                            </span>
+                            <span class="text-[11px] text-gray-400">{{ inc.timestamp }}</span>
+                        </div>
+                        <div class="font-bold text-sm text-white truncate mt-1">{{ inc.target_name }}</div>
+                        <div class="text-xs text-gray-400 truncate">
+                            Cam: <span class="text-blue-400">{{ inc.camera_name }}</span> &bull; <span class="text-emerald-400">{{ (inc.confidence * 100)|int }}%</span>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Lightbox Snapshot Modal -->
+<div id="snapshotModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl max-w-3xl w-full p-4 border border-gray-700 shadow-2xl relative">
+        <button onclick="closeSnapshotModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-800 text-gray-300 hover:text-white flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <h3 id="modalTitle" class="text-base font-bold text-white mb-3">Incident Evidence Snapshot</h3>
+        <img id="modalImg" src="" class="w-full h-auto rounded-xl border border-gray-800 max-h-[70vh] object-contain" />
+        <div id="modalSub" class="text-xs text-gray-400 mt-3 flex justify-between"></div>
+    </div>
+</div>
+
+<script>
+    function onNewAlertReceived(data) {
+        const emptyMsg = document.getElementById("emptyAlertMsg");
+        if (emptyMsg) emptyMsg.remove();
+
+        const feed = document.getElementById("liveAlertList");
+        const card = document.createElement("div");
+        card.className = "glass-panel p-3.5 rounded-xl border border-rose-500/50 bg-rose-950/20 transition-all flex items-start space-x-3 animate-pulse";
+        
+        const snapHtml = data.snapshot_url 
+            ? `<img src="${data.snapshot_url}" class="w-14 h-14 rounded-lg object-cover border border-rose-500/40 shrink-0 cursor-pointer" onclick="openSnapshotModal('${data.snapshot_url}', '${data.target_name}', '${data.camera_name}')" />`
+            : `<div class="w-14 h-14 rounded-lg bg-gray-800 flex items-center justify-center text-gray-500 shrink-0"><i class="fa-solid fa-camera"></i></div>`;
+
+        card.innerHTML = `
+            ${snapHtml}
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                        ${data.tag || 'ALERT'}
+                    </span>
+                    <span class="text-[11px] text-gray-400">${data.time}</span>
+                </div>
+                <div class="font-bold text-sm text-white truncate mt-1">${data.target_name}</div>
+                <div class="text-xs text-gray-400 truncate">
+                    Cam: <span class="text-blue-400">${data.camera_name}</span> &bull; <span class="text-emerald-400">${data.confidence}%</span>
+                </div>
+            </div>
+        `;
+        feed.prepend(card);
+        setTimeout(() => card.classList.remove("animate-pulse", "border-rose-500/50", "bg-rose-950/20"), 3000);
+    }
+
+    function openSnapshotModal(url, target, cam) {
+        document.getElementById("modalImg").src = url;
+        document.getElementById("modalTitle").innerText = `Evidence: ${target}`;
+        document.getElementById("modalSub").innerHTML = `<span>Camera: <b>${cam}</b></span><span>Snapshot Saved in Incident Vault</span>`;
+        document.getElementById("snapshotModal").classList.remove("hidden");
+    }
+
+    function closeSnapshotModal() {
+        document.getElementById("snapshotModal").classList.add("hidden");
+    }
+</script>
+{% endblock %}

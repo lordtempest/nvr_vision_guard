@@ -1,0 +1,463 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header & Action Controls -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-white flex items-center">
+                <i class="fa-solid fa-network-wired mr-3 text-blue-400"></i> Camera & NVR Ingestion Manager
+            </h1>
+            <p class="text-sm text-gray-400 mt-1">
+                Connect your Hikvision, Dahua, CP Plus NVR/DVR to automatically detect and stream all active cameras.
+            </p>
+        </div>
+        <div class="flex items-center space-x-3">
+            <!-- Full NVR Auto-Scan Button -->
+            <button onclick="openAutoScanModal()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-semibold shadow-lg shadow-blue-500/25 flex items-center space-x-2 transition-all">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Auto-Connect Full NVR / DVR</span>
+            </button>
+
+            <!-- Single Camera Add Button -->
+            <button onclick="openAddCameraModal()" class="px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 text-sm font-semibold flex items-center space-x-2 transition-all">
+                <i class="fa-solid fa-plus"></i>
+                <span>Add Single Camera</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Camera List Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {% for cam in cameras %}
+        <div class="glass-panel rounded-2xl overflow-hidden border border-gray-800 hover:border-gray-700 transition-all flex flex-col justify-between">
+            <div>
+                <!-- Stream Thumbnail -->
+                <div class="relative bg-black aspect-video flex items-center justify-center overflow-hidden border-b border-gray-800">
+                    {% if cam.is_active %}
+                    <img src="/video_feed/{{ cam.id }}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/640x360/111827/gray?text=Reconnecting...';" />
+                    <div class="absolute top-3 left-3 flex items-center space-x-2 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/10 text-xs">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-live"></span>
+                        <span class="text-white font-semibold">{{ cam.name }}</span>
+                    </div>
+                    {% else %}
+                    <div class="text-center p-6 text-gray-500">
+                        <i class="fa-solid fa-power-off text-3xl mb-2"></i>
+                        <div class="text-xs font-semibold uppercase">Stream Disabled</div>
+                    </div>
+                    {% endif %}
+                    <div class="absolute bottom-2 right-2 bg-black/60 px-2 py-0.5 rounded text-[10px] uppercase font-bold text-gray-400">
+                        {{ cam.cam_type }}
+                    </div>
+                </div>
+
+                <!-- Info Body -->
+                <div class="p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-white text-base truncate">{{ cam.name }}</h3>
+                        <span class="text-xs px-2 py-0.5 rounded-full font-medium {% if cam.is_active %}bg-emerald-500/20 text-emerald-400 border border-emerald-500/30{% else %}bg-gray-700 text-gray-400{% endif %}">
+                            {% if cam.is_active %}Active{% else %}Paused{% endif %}
+                        </span>
+                    </div>
+                    <div class="text-xs text-gray-400 bg-gray-900/80 p-2.5 rounded-lg font-mono break-all border border-gray-800/80">
+                        {{ cam.url }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Controls -->
+            <div class="p-4 bg-gray-900/60 border-t border-gray-800 flex items-center justify-between">
+                <button onclick="toggleCam('{{ cam.id }}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all {% if cam.is_active %}bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border border-amber-500/30{% else %}bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30{% endif %}">
+                    <i class="fa-solid {% if cam.is_active %}fa-pause{% else %}fa-play{% endif %} mr-1"></i>
+                    {% if cam.is_active %}Pause{% else %}Activate{% endif %}
+                </button>
+                <form action="/api/cameras/{{ cam.id }}/delete" method="POST" onsubmit="return confirm('Are you sure you want to remove this camera?');">
+                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-semibold transition-all">
+                        <i class="fa-solid fa-trash mr-1"></i> Delete
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+
+<!-- MODAL 1: AUTO-SCAN & CONNECT FULL NVR / DVR -->
+<div id="autoScanModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl max-w-2xl w-full p-6 border border-blue-500/30 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <button onclick="closeAutoScanModal()" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-gray-800 text-gray-300 hover:text-white flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <div class="flex items-center space-x-3 mb-2">
+            <div class="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </div>
+            <div>
+                <h2 class="text-xl font-bold text-white">Auto-Detect & Connect Full NVR / DVR</h2>
+                <p class="text-xs text-gray-400">Enter your NVR/DVR details once; the system probes all channels and imports active cameras.</p>
+            </div>
+        </div>
+
+        <form id="nvrScanForm" onsubmit="runNvrScan(event)" class="space-y-4 mt-4">
+            <!-- Brand & IP -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">NVR / DVR Brand</label>
+                    <select id="scanBrand" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                        <option value="hikvision">Hikvision / HiLook / Ezviz NVR</option>
+                        <option value="dahua">Dahua / Imou / Lorex NVR</option>
+                        <option value="cpplus">CP Plus Orange / Indigo NVR</option>
+                        <option value="uniview">Uniview (UNV) NVR</option>
+                        <option value="reolink">Reolink NVR</option>
+                        <option value="hanwha">Hanwha / Samsung Wisenet</option>
+                        <option value="xiongmai">XM / Xiongmai XVR</option>
+                        <option value="generic_rtsp">Generic ONVIF / RTSP NVR</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">NVR IP Address / Host</label>
+                    <input type="text" id="scanIp" required placeholder="e.g. 192.168.1.64 or 192.168.1.108" 
+                           class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+            </div>
+
+            <!-- Port & Max Channels -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">RTSP Port</label>
+                    <input type="number" id="scanPort" value="554" 
+                           class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Total Channels</label>
+                    <select id="scanMaxChannels" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white">
+                        <option value="4">4 Channels</option>
+                        <option value="8" selected>8 Channels</option>
+                        <option value="16">16 Channels</option>
+                        <option value="32">32 Channels</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Stream Quality</label>
+                    <select id="scanStreamType" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white">
+                        <option value="main">Main (HD)</option>
+                        <option value="sub">Sub (Fast/Low Bandwidth)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Camera Prefix</label>
+                    <input type="text" id="scanPrefix" value="NVR Cam" 
+                           class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+            </div>
+
+            <!-- Credentials -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">NVR Username</label>
+                    <input type="text" id="scanUser" value="admin" required 
+                           class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">NVR Password</label>
+                    <input type="password" id="scanPass" placeholder="Enter NVR password" 
+                           class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+                </div>
+            </div>
+
+            <div class="pt-2 flex items-center justify-between">
+                <span class="text-xs text-gray-400 flex items-center">
+                    <i class="fa-solid fa-shield-halved text-blue-400 mr-1.5"></i> Safe multi-threaded channel probe
+                </span>
+                <button type="submit" id="scanBtn" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold shadow-lg shadow-blue-600/30 flex items-center space-x-2 transition-all">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <span>Scan NVR Channels</span>
+                </button>
+            </div>
+        </form>
+
+        <!-- Scan Progress & Results Container -->
+        <div id="scanResultSection" class="mt-6 hidden space-y-4 border-t border-gray-800 pt-4">
+            <div id="scanStatusBanner" class="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-300 text-xs flex items-center space-x-3">
+                <i class="fa-solid fa-spinner fa-spin text-lg"></i>
+                <span id="scanStatusText">Probing NVR channels in parallel... please wait</span>
+            </div>
+
+            <div id="detectedListContainer" class="hidden space-y-3">
+                <div class="flex items-center justify-between">
+                    <h4 class="text-sm font-bold text-white flex items-center">
+                        <i class="fa-solid fa-circle-check text-emerald-400 mr-2"></i>
+                        <span id="detectedHeader">Detected Active Cameras</span>
+                    </h4>
+                    <span id="activeCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                        0 Active
+                    </span>
+                </div>
+
+                <div id="detectedCamerasGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-60 overflow-y-auto pr-1"></div>
+
+                <div class="pt-3 flex items-center justify-end space-x-3 border-t border-gray-800">
+                    <button type="button" onclick="closeAutoScanModal()" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm text-gray-300">
+                        Close
+                    </button>
+                    <button type="button" id="importAllBtn" onclick="importAllActiveCameras()" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-xl shadow-emerald-600/30 flex items-center space-x-2 transition-all">
+                        <i class="fa-solid fa-plug-circle-check"></i>
+                        <span id="importBtnText">Connect All Active Cameras</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: ADD SINGLE CAMERA -->
+<div id="addCameraModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl max-w-xl w-full p-6 border border-gray-700 shadow-2xl relative">
+        <button onclick="closeAddCameraModal()" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-gray-800 text-gray-300 hover:text-white flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <h2 class="text-xl font-bold text-white mb-1 flex items-center">
+            <i class="fa-solid fa-video mr-2.5 text-blue-400"></i> Add Single Camera / Stream
+        </h2>
+        <p class="text-xs text-gray-400 mb-6">Connect an individual RTSP stream or USB webcam.</p>
+
+        <form action="/api/cameras" method="POST" class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Camera Friendly Name</label>
+                <input type="text" name="name" required placeholder="e.g. Front Gate, Office Reception" 
+                       class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Preset / Type</label>
+                <select id="presetSelect" name="preset" onchange="updatePresetForm()" 
+                        class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                    <option value="hikvision">Hikvision / HiLook / Ezviz</option>
+                    <option value="dahua">Dahua / Imou / Lorex</option>
+                    <option value="cpplus">CP Plus Orange / Indigo</option>
+                    <option value="uniview">Uniview (UNV)</option>
+                    <option value="reolink">Reolink</option>
+                    <option value="hanwha">Hanwha / Samsung</option>
+                    <option value="generic_rtsp">Custom RTSP / ONVIF Stream</option>
+                    <option value="webcam">Local USB Webcam</option>
+                    <option value="demo">Demo Simulation Feed</option>
+                </select>
+            </div>
+
+            <div id="ipFields" class="grid grid-cols-3 gap-3">
+                <div class="col-span-2">
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">IP Address</label>
+                    <input type="text" id="camIp" name="ip" placeholder="192.168.1.64" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Port</label>
+                    <input type="number" id="camPort" name="port" value="554" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+                </div>
+            </div>
+
+            <div id="credFields" class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Username</label>
+                    <input type="text" id="camUser" name="username" value="admin" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Password</label>
+                    <input type="password" id="camPass" name="password" placeholder="Password" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+                </div>
+            </div>
+
+            <div id="channelFields" class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Channel Number</label>
+                    <input type="number" id="camChannel" name="channel" value="1" min="1" max="64" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Stream Profile</label>
+                    <select name="stream_type" id="camStreamType" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2 text-sm text-white">
+                        <option value="main">Main Stream (HD)</option>
+                        <option value="sub">Sub Stream (Fast)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="customUrlField" class="hidden">
+                <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Direct RTSP URL</label>
+                <input type="text" name="custom_url" placeholder="rtsp://admin:pass@192.168.1.100:554/live/ch0" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+            </div>
+
+            <div id="webcamField" class="hidden">
+                <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-1">Webcam Index</label>
+                <select name="webcam_index" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                    <option value="0">Camera 0 (Integrated Webcam)</option>
+                    <option value="1">Camera 1 (External USB)</option>
+                    <option value="2">Camera 2</option>
+                </select>
+            </div>
+
+            <div class="pt-4 flex items-center justify-end space-x-3">
+                <button type="button" onclick="closeAddCameraModal()" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm font-semibold text-gray-300">
+                    Cancel
+                </button>
+                <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white shadow-lg shadow-blue-600/30">
+                    Connect Camera
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    let discoveredActiveCameras = [];
+
+    function openAutoScanModal() {
+        document.getElementById("autoScanModal").classList.remove("hidden");
+    }
+    function closeAutoScanModal() {
+        document.getElementById("autoScanModal").classList.add("hidden");
+    }
+
+    function openAddCameraModal() {
+        document.getElementById("addCameraModal").classList.remove("hidden");
+        updatePresetForm();
+    }
+    function closeAddCameraModal() {
+        document.getElementById("addCameraModal").classList.add("hidden");
+    }
+
+    function updatePresetForm() {
+        const val = document.getElementById("presetSelect").value;
+        const ipFields = document.getElementById("ipFields");
+        const credFields = document.getElementById("credFields");
+        const channelFields = document.getElementById("channelFields");
+        const customUrlField = document.getElementById("customUrlField");
+        const webcamField = document.getElementById("webcamField");
+
+        ipFields.classList.toggle("hidden", val === "webcam" || val === "demo" || val === "generic_rtsp");
+        credFields.classList.toggle("hidden", val === "webcam" || val === "demo");
+        channelFields.classList.toggle("hidden", val === "webcam" || val === "demo" || val === "generic_rtsp");
+        customUrlField.classList.toggle("hidden", val !== "generic_rtsp");
+        webcamField.classList.toggle("hidden", val !== "webcam");
+    }
+
+    function toggleCam(id) {
+        fetch(`/api/cameras/${id}/toggle`, { method: "POST" })
+            .then(r => r.json())
+            .then(data => location.reload());
+    }
+
+    // --- NVR Auto-Scan Logic --- //
+    function runNvrScan(event) {
+        event.preventDefault();
+        const brand = document.getElementById("scanBrand").value;
+        const ip = document.getElementById("scanIp").value.trim();
+        const port = document.getElementById("scanPort").value;
+        const username = document.getElementById("scanUser").value.trim();
+        const password = document.getElementById("scanPass").value;
+        const max_channels = document.getElementById("scanMaxChannels").value;
+        const stream_type = document.getElementById("scanStreamType").value;
+        const prefix = document.getElementById("scanPrefix").value.trim();
+
+        const resultSec = document.getElementById("scanResultSection");
+        const banner = document.getElementById("scanStatusBanner");
+        const statusText = document.getElementById("scanStatusText");
+        const detectedContainer = document.getElementById("detectedListContainer");
+        const scanBtn = document.getElementById("scanBtn");
+
+        resultSec.classList.remove("hidden");
+        banner.classList.remove("hidden");
+        detectedContainer.classList.add("hidden");
+        scanBtn.disabled = true;
+        scanBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Scanning...</span>`;
+        statusText.innerText = `Connecting to ${brand.toUpperCase()} NVR at ${ip}:${port}... probing all ${max_channels} channels.`;
+
+        fetch("/api/nvr/scan", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ brand, ip, port, username, password, max_channels, stream_type, prefix })
+        })
+        .then(r => r.json())
+        .then(res => {
+            scanBtn.disabled = false;
+            scanBtn.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i><span>Scan NVR Channels</span>`;
+            banner.classList.add("hidden");
+
+            if (!res.success) {
+                alert("Scan failed: " + (res.error || "Unknown error"));
+                return;
+            }
+
+            discoveredActiveCameras = res.active_cameras || [];
+            detectedContainer.classList.remove("hidden");
+            document.getElementById("activeCountBadge").innerText = `${discoveredActiveCameras.length} Active`;
+            document.getElementById("importBtnText").innerText = `Connect All ${discoveredActiveCameras.length} Active Cameras`;
+
+            const grid = document.getElementById("detectedCamerasGrid");
+            grid.innerHTML = "";
+
+            if (discoveredActiveCameras.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-2 p-4 text-center text-gray-400 bg-gray-900/80 rounded-xl border border-gray-800 text-xs">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-400 mb-1 block text-lg"></i>
+                        No active camera video feeds responded on channels 1 to ${max_channels}. Please verify IP, RTSP port, or credentials.
+                    </div>
+                `;
+                document.getElementById("importAllBtn").disabled = true;
+            } else {
+                document.getElementById("importAllBtn").disabled = false;
+                discoveredActiveCameras.forEach(cam => {
+                    const card = document.createElement("div");
+                    card.className = "p-3 rounded-xl bg-gray-900/80 border border-emerald-500/30 flex items-center justify-between";
+                    card.innerHTML = `
+                        <div>
+                            <div class="font-bold text-white text-xs flex items-center">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 mr-2 pulse-live"></span>
+                                ${cam.name}
+                            </div>
+                            <div class="text-[11px] text-gray-400 font-mono mt-0.5">Channel ${cam.channel} &bull; ${cam.resolution}</div>
+                        </div>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30">ONLINE</span>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
+        })
+        .catch(err => {
+            scanBtn.disabled = false;
+            scanBtn.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i><span>Scan NVR Channels</span>`;
+            banner.classList.remove("hidden");
+            statusText.innerText = "Error connecting to NVR: " + err;
+        });
+    }
+
+    function importAllActiveCameras() {
+        if (!discoveredActiveCameras || discoveredActiveCameras.length === 0) return;
+        
+        const btn = document.getElementById("importAllBtn");
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Connecting Streams...`;
+
+        fetch("/api/nvr/import_all", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cameras: discoveredActiveCameras, replace_existing: false })
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                window.location.href = "/";
+            } else {
+                alert("Import error: " + res.error);
+                btn.disabled = false;
+            }
+        })
+        .catch(err => {
+            alert("Error importing cameras: " + err);
+            btn.disabled = false;
+        });
+    }
+</script>
+{% endblock %}
